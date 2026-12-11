@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#0b0d12" />
+<title>Sexy Game</title>
+<link rel="stylesheet" href="./style.css" />
+<script type="importmap">
+{
+  "imports": {
+    "three": "./lib/three.module.min.js"
+  }
+}
+</script>
+</head>
+<body>
+  <canvas id="c"></canvas>
+
+  <header id="top">
+    <div class="chip">Sexy Game · female base</div>
+  </header>
+
+  <div id="hint">Drag to orbit · pinch to zoom</div>
+
+  <div id="bar">
+    <button id="btnSkin" class="pill"><span class="dot" id="skinDot"></span><span id="skinLabel">Skin: Porcelain</span></button>
+    <button id="btnHair" class="pill">Hair</button>
+    <button id="btnPose" class="pill">Pose: Idle</button>
+    <button id="btnSpin" class="pill">Auto-spin</button>
+    <button id="btnReset" class="pill">Reset view</button>
+  </div>
+
+  <div id="loader"><div class="spinner"></div><p>Building character…</p></div>
+
+  <div id="pause" class="overlay hidden">
+    <div class="panel">
+      <h1>Paused</h1>
+      <p>Tap resume to carry on posing her.</p>
+      <button id="btnResume" class="wide">Resume</button>
+      <button id="btnExit" class="wide ghost">Leave viewer</button>
+    </div>
+  </div>
+
+  <div id="fatal" class="overlay hidden">
+    <div class="panel">
+      <h1>Something went wrong</h1>
+      <p id="fatalMsg"></p>
+    </div>
+  </div>
+
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

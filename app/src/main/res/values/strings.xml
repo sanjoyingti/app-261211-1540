@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Sexy Game</string>
+    <string name="loading_character">Building character…</string>
+    <string name="pause_title">Paused</string>
+    <string name="resume">Resume</string>
+    <string name="exit">Leave viewer</string>
+    <string name="skin_tone">Skin tone</string>
+    <string name="hair">Hair</string>
+    <string name="pose">Pose</string>
+    <string name="auto_spin">Auto-spin</string>
+    <string name="reset_view">Reset view</string>
+    <string name="hint_orbit">Drag to orbit — pinch to zoom</string>
+    <string name="webview_error">Could not start the 3D viewer.</string>
+    <string name="retry">Tap to retry</string>
+</resources>

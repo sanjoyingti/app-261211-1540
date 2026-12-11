@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="studio_bg">#FF0B0D12</color>
+    <color name="studio_bg_light">#FFF3EFE9</color>
+    <color name="accent">#FFE9B77C</color>
+    <color name="ic_launcher_background">#FF11151D</color>
+</resources>

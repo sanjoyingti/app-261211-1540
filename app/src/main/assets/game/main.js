@@ -1,0 +1,609 @@
+import * as THREE from 'three';
+
+/* Edit these five hex codes to change the skin tone button. */
+const SKIN_TONES = ['#f6dcc8', '#efc9ae', '#d9a982', '#b8815a', '#7d5232'];
+const SKIN_NAMES = ['Porcelain', 'Fair', 'Olive', 'Tan', 'Deep'];
+const ROSE_TONE = new THREE.Color(0xc0735c);
+const DEEP_ROSE = new THREE.Color(0xb26850);
+
+const $ = (id) => document.getElementById(id);
+
+const state = {
+  skin: 0,
+  hair: true,
+  tPose: false,
+  spin: true,
+  paused: false,
+  hidden: false,
+};
+
+const canvas = $('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b0d12);
+scene.fog = new THREE.Fog(0x0b0d12, 5.5, 12);
+
+const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 40);
+
+/* ---------------------------- lights ---------------------------- */
+scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x141018, 0.62));
+
+const key = new THREE.DirectionalLight(0xfff1e2, 2.15);
+key.position.set(2.4, 3.6, 3.1);
+key.castShadow = true;
+key.shadow.mapSize.set(1024, 1024);
+key.shadow.camera.near = 0.5;
+key.shadow.camera.far = 12;
+key.shadow.camera.left = -2;
+key.shadow.camera.right = 2;
+key.shadow.camera.top = 3;
+key.shadow.camera.bottom = -1;
+key.shadow.bias = -0.0012;
+scene.add(key);
+
+const rim = new THREE.DirectionalLight(0x9fc5e8, 1.55);
+rim.position.set(-2.8, 2.2, -2.6);
+scene.add(rim);
+
+const fill = new THREE.DirectionalLight(0xffd9b0, 0.55);
+fill.position.set(-1.6, 1.4, 2.2);
+scene.add(fill);
+
+/* ---------------------------- stage ---------------------------- */
+const floor = new THREE.Mesh(
+  new THREE.CircleGeometry(2.6, 64),
+  new THREE.MeshStandardMaterial({ color: 0x14181f, roughness: 0.92, metalness: 0.04 }),
+);
+floor.rotation.x = -Math.PI / 2;
+floor.receiveShadow = true;
+scene.add(floor);
+
+const ring = new THREE.Mesh(
+  new THREE.RingGeometry(0.62, 0.66, 72),
+  new THREE.MeshBasicMaterial({ color: 0xe9b77c, transparent: true, opacity: 0.34, side: THREE.DoubleSide }),
+);
+ring.rotation.x = -Math.PI / 2;
+ring.position.y = 0.002;
+scene.add(ring);
+
+/* --------------------------- materials --------------------------- */
+const skinMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(SKIN_TONES[0]), roughness: 0.62, metalness: 0.02 });
+const nippleMat = new THREE.MeshStandardMaterial({ color: 0xd08a74, roughness: 0.6 });
+const vulvaMat = new THREE.MeshStandardMaterial({ color: 0xc08571, roughness: 0.55 });
+const lipMat = new THREE.MeshStandardMaterial({ color: 0xc2705f, roughness: 0.45 });
+const eyeWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf6f2ec, roughness: 0.35 });
+const irisMat = new THREE.MeshStandardMaterial({ color: 0x40301f, roughness: 0.3 });
+const hairMat = new THREE.MeshStandardMaterial({ color: 0x2f2016, roughness: 0.72, metalness: 0.06 });
+
+/* --------------------------- character --------------------------- */
+const root = new THREE.Group();
+root.position.y = 0;
+scene.add(root);
+
+const body = new THREE.Group();
+root.add(body);
+
+function mesh(geo, mat, parent, x, y, z) {
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set(x || 0, y || 0, z || 0);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  parent.add(m);
+  return m;
+}
+
+function lathe(profile, mat, parent, segs) {
+  const pts = profile.map((p) => new THREE.Vector2(p[0], p[1]));
+  const g = new THREE.LatheGeometry(pts, segs || 40);
+  const m = new THREE.Mesh(g, mat);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  parent.add(m);
+  return m;
+}
+
+/* pelvis + hips */
+const pelvis = new THREE.Group();
+pelvis.position.y = 0.92;
+body.add(pelvis);
+
+lathe([
+  [0.001, -0.17], [0.075, -0.16], [0.126, -0.11], [0.152, -0.03],
+  [0.152, 0.03], [0.138, 0.09], [0.118, 0.13],
+], skinMat, pelvis, 44);
+
+mesh(new THREE.SphereGeometry(0.093, 26, 18), skinMat, pelvis, -0.068, -0.045, -0.075).scale.set(1.02, 1.12, 0.82);
+mesh(new THREE.SphereGeometry(0.093, 26, 18), skinMat, pelvis, 0.068, -0.045, -0.075).scale.set(1.02, 1.12, 0.82);
+
+const mons = mesh(new THREE.SphereGeometry(0.075, 24, 16), skinMat, pelvis, 0, -0.07, 0.075);
+mons.scale.set(1.15, 0.9, 0.7);
+
+/* vulva: soft crease under the mound so the base mesh reads as fully nude */
+const vulva = mesh(new THREE.SphereGeometry(0.032, 20, 14), vulvaMat, pelvis, 0, -0.135, 0.09);
+vulva.scale.set(0.95, 1.3, 0.55);
+
+/* torso */
+const torsoPivot = new THREE.Group();
+torsoPivot.position.y = 1.03;
+body.add(torsoPivot);
+
+const torso = lathe([
+  [0.108, 0], [0.118, 0.05], [0.126, 0.11], [0.142, 0.18],
+  [0.158, 0.25], [0.166, 0.31], [0.152, 0.355], [0.108, 0.385], [0.062, 0.4],
+], skinMat, torsoPivot, 46);
+torso.scale.z = 0.82;
+
+const navel = mesh(new THREE.SphereGeometry(0.022, 14, 10), skinMat, torsoPivot, 0, 0.13, 0.104);
+navel.scale.set(1, 1.15, 0.5);
+
+const chestPivot = new THREE.Group();
+chestPivot.position.y = 0.27;
+torsoPivot.add(chestPivot);
+
+[-1, 1].forEach((side) => {
+  const b = mesh(new THREE.SphereGeometry(0.086, 26, 20), skinMat, chestPivot, side * 0.083, 0.008, 0.108);
+  b.scale.set(1.02, 0.95, 0.88);
+  b.rotation.z = side * -0.1;
+  const n = mesh(new THREE.SphereGeometry(0.021, 16, 12), nippleMat, chestPivot, side * 0.086, 0.006, 0.182);
+  n.scale.set(1, 1, 0.6);
+});
+
+/* shoulders + arms */
+function buildArm(side) {
+  const shoulder = new THREE.Group();
+  shoulder.position.set(side * 0.172, 0.085, 0);
+  chestPivot.add(shoulder);
+
+  mesh(new THREE.SphereGeometry(0.055, 20, 14), skinMat, shoulder, 0, 0, 0).scale.set(1, 1, 0.9);
+
+  const upper = mesh(new THREE.CapsuleGeometry(0.042, 0.2, 10, 18), skinMat, shoulder, 0, -0.14, 0);
+  upper.scale.set(1, 1, 0.94);
+
+  const elbow = new THREE.Group();
+  elbow.position.y = -0.27;
+  shoulder.add(elbow);
+  mesh(new THREE.SphereGeometry(0.04, 16, 12), skinMat, elbow, 0, 0, 0);
+
+  const fore = mesh(new THREE.CapsuleGeometry(0.034, 0.19, 10, 16), skinMat, elbow, 0, -0.13, 0);
+  fore.scale.set(1, 1, 0.92);
+
+  const hand = mesh(new THREE.CapsuleGeometry(0.034, 0.075, 8, 14), skinMat, elbow, 0, -0.265, 0.004);
+  hand.scale.set(1.1, 1, 0.55);
+
+  return { shoulder, elbow };
+}
+
+const armL = buildArm(1);
+const armR = buildArm(-1);
+
+/* neck + head */
+const neck = mesh(new THREE.CylinderGeometry(0.047, 0.056, 0.075, 20), skinMat, chestPivot, 0, 0.135, -0.004);
+
+const headPivot = new THREE.Group();
+headPivot.position.y = 0.17;
+chestPivot.add(headPivot);
+
+const head = mesh(new THREE.SphereGeometry(0.098, 30, 24), skinMat, headPivot, 0, 0.055, 0);
+head.scale.set(0.92, 1.1, 0.98);
+
+const jaw = mesh(new THREE.SphereGeometry(0.07, 22, 16), skinMat, headPivot, 0, -0.005, 0.012);
+jaw.scale.set(0.92, 0.9, 0.92);
+
+/* face */
+[-1, 1].forEach((side) => {
+  const eye = mesh(new THREE.SphereGeometry(0.0195, 16, 12), eyeWhiteMat, headPivot, side * 0.034, 0.055, 0.083);
+  eye.scale.set(1.25, 0.92, 0.6);
+  mesh(new THREE.SphereGeometry(0.0092, 12, 10), irisMat, headPivot, side * 0.034, 0.055, 0.092);
+  const brow = mesh(new THREE.CapsuleGeometry(0.0055, 0.032, 6, 8), hairMat, headPivot, side * 0.035, 0.085, 0.085);
+  brow.rotation.z = Math.PI / 2;
+  brow.rotation.y = side * 0.12;
+});
+
+const nose = mesh(new THREE.CapsuleGeometry(0.011, 0.026, 6, 10), skinMat, headPivot, 0, 0.032, 0.093);
+nose.rotation.x = 0.32;
+
+const lips = mesh(new THREE.SphereGeometry(0.019, 14, 10), lipMat, headPivot, 0, -0.005, 0.086);
+lips.scale.set(1.5, 0.62, 0.5);
+
+[-1, 1].forEach((side) => {
+  mesh(new THREE.SphereGeometry(0.024, 12, 10), skinMat, headPivot, side * 0.088, 0.04, 0.005).scale.set(0.5, 1.15, 0.9);
+});
+
+/* hair */
+const hair = new THREE.Group();
+headPivot.add(hair);
+
+const cap = mesh(new THREE.SphereGeometry(0.105, 30, 22, 0, Math.PI * 2, 0, Math.PI * 0.62), hairMat, hair, 0, 0.062, -0.004);
+cap.scale.set(0.98, 1.12, 1.04);
+
+const backHair = mesh(new THREE.CapsuleGeometry(0.083, 0.2, 10, 18), hairMat, hair, 0, -0.03, -0.052);
+backHair.scale.set(1, 1, 0.72);
+
+[-1, 1].forEach((side) => {
+  const strand = mesh(new THREE.CapsuleGeometry(0.03, 0.16, 8, 12), hairMat, hair, side * 0.082, -0.02, 0.012);
+  strand.scale.set(0.9, 1, 0.7);
+});
+
+/* legs */
+function buildLeg(side) {
+  const hip = new THREE.Group();
+  hip.position.set(side * 0.083, -0.045, 0);
+  pelvis.add(hip);
+
+  const thigh = mesh(new THREE.CapsuleGeometry(0.072, 0.31, 12, 20), skinMat, hip, 0, -0.2, 0);
+  thigh.scale.set(1, 1, 0.94);
+
+  const knee = new THREE.Group();
+  knee.position.y = -0.4;
+  hip.add(knee);
+  mesh(new THREE.SphereGeometry(0.058, 18, 12), skinMat, knee, 0, 0, 0.004).scale.set(0.95, 1, 0.95);
+
+  const shin = mesh(new THREE.CapsuleGeometry(0.048, 0.28, 10, 18), skinMat, knee, 0, -0.17, 0);
+  shin.scale.set(1, 1, 0.9);
+
+  mesh(new THREE.SphereGeometry(0.042, 14, 10), skinMat, knee, 0, -0.31, 0.002).scale.set(0.95, 1, 1);
+
+  const foot = mesh(new THREE.CapsuleGeometry(0.042, 0.12, 8, 14), skinMat, knee, 0, -0.34, 0.048);
+  foot.rotation.x = Math.PI / 2;
+  foot.scale.set(1, 1, 0.62);
+
+  return { hip, knee };
+}
+
+const legL = buildLeg(1);
+const legR = buildLeg(-1);
+
+/* rest pose values, restored every frame so the animation is additive */
+const restPose = { armZ: 0.14, elbowZ: 0.24, hipZ: 0.018 };
+
+let poseBlend = 0;
+let idleTime = 0;
+
+/* --------------------------- orbit camera --------------------------- */
+const HOME_ORBIT = { theta: 0.42, phi: 1.34 };
+const orbit = { theta: HOME_ORBIT.theta, phi: HOME_ORBIT.phi, radius: 2.55, vTheta: 0, vPhi: 0, target: new THREE.Vector3(0, 0.95, 0) };
+
+function homeRadius() {
+  return window.innerHeight > window.innerWidth ? 2.55 : 2.35;
+}
+
+function updateCamera() {
+  orbit.phi = Math.max(0.55, Math.min(1.72, orbit.phi));
+  const sp = Math.sin(orbit.phi);
+  camera.position.set(
+    orbit.target.x + orbit.radius * sp * Math.sin(orbit.theta),
+    orbit.target.y + orbit.radius * Math.cos(orbit.phi),
+    orbit.target.z + orbit.radius * sp * Math.cos(orbit.theta),
+  );
+  camera.lookAt(orbit.target);
+}
+
+function resetView() {
+  orbit.theta = HOME_ORBIT.theta;
+  orbit.phi = HOME_ORBIT.phi;
+  orbit.radius = homeRadius();
+  orbit.vTheta = 0;
+  orbit.vPhi = 0;
+  orbit.target.set(0, 0.95, 0);
+  pointers.clear();
+  pinchStart = 0;
+  updateCamera();
+  hideHint();
+}
+
+const pointers = new Map();
+let lastX = 0;
+let lastY = 0;
+let pinchStart = 0;
+let pinchRadius = 0;
+
+canvas.addEventListener('pointerdown', (e) => {
+  canvas.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  lastX = e.clientX;
+  lastY = e.clientY;
+  if (pointers.size === 2) {
+    const [a, b] = [...pointers.values()];
+    pinchStart = Math.hypot(a.x - b.x, a.y - b.y);
+    pinchRadius = orbit.radius;
+  }
+  hideHint();
+});
+
+canvas.addEventListener('pointermove', (e) => {
+  if (!pointers.has(e.pointerId)) return;
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+  if (pointers.size === 1) {
+    const dx = e.clientX - lastX;
+    const dy = e.clientY - lastY;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    orbit.vTheta = -dx * 0.0055;
+    orbit.vPhi = -dy * 0.0042;
+    orbit.theta += orbit.vTheta;
+    orbit.phi += orbit.vPhi;
+  } else if (pointers.size === 2) {
+    const [a, b] = [...pointers.values()];
+    const dist = Math.hypot(a.x - b.x, a.y - b.y);
+    if (pinchStart > 0) {
+      orbit.radius = THREE.MathUtils.clamp(pinchRadius * (pinchStart / dist), 1.15, 5.2);
+    }
+  }
+});
+
+function endPointer(e) {
+  pointers.delete(e.pointerId);
+  if (pointers.size < 2) pinchStart = 0;
+  if (pointers.size === 1) {
+    const [only] = [...pointers.values()];
+    lastX = only.x;
+    lastY = only.y;
+  }
+}
+
+canvas.addEventListener('pointerup', endPointer);
+canvas.addEventListener('pointercancel', endPointer);
+canvas.addEventListener('pointerleave', endPointer);
+
+canvas.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  orbit.radius = THREE.MathUtils.clamp(orbit.radius + e.deltaY * 0.0016, 1.15, 5.2);
+}, { passive: false });
+
+/* --------------------------- ui --------------------------- */
+const btnSkin = $('btnSkin');
+const btnHair = $('btnHair');
+const btnPose = $('btnPose');
+const btnSpin = $('btnSpin');
+const skinDot = $('skinDot');
+const skinLabel = $('skinLabel');
+
+function hintTimer() {
+  setTimeout(hideHint, 4200);
+}
+
+function hideHint() {
+  const h = $('hint');
+  if (h) h.classList.add('gone');
+}
+
+function applySkin() {
+  const hex = SKIN_TONES[state.skin];
+  skinMat.color.set(hex);
+  nippleMat.color.set(hex).lerp(ROSE_TONE, 0.5);
+  vulvaMat.color.set(hex).lerp(DEEP_ROSE, 0.55);
+  skinDot.style.background = hex;
+  skinLabel.textContent = 'Skin: ' + SKIN_NAMES[state.skin];
+}
+
+function applyHair() {
+  hair.visible = state.hair;
+  btnHair.classList.toggle('on', state.hair);
+}
+
+function applyPose() {
+  btnPose.textContent = state.tPose ? 'Pose: T-pose' : 'Pose: Idle';
+  btnPose.classList.toggle('on', state.tPose);
+}
+
+function applySpin() {
+  btnSpin.classList.toggle('on', state.spin);
+}
+
+function syncUi() {
+  applySkin();
+  applyHair();
+  applyPose();
+  applySpin();
+}
+
+function persist() {
+  try {
+    localStorage.setItem('characterSettings', JSON.stringify(state));
+  } catch (err) { /* storage full or blocked */ }
+  try {
+    if (window.Android && window.Android.saveSettings) {
+      window.Android.saveSettings(JSON.stringify(state));
+    }
+  } catch (err) { /* bridge missing */ }
+}
+
+btnSkin.addEventListener('click', () => {
+  state.skin = (state.skin + 1) % SKIN_TONES.length;
+  applySkin();
+  persist();
+});
+
+btnHair.addEventListener('click', () => {
+  state.hair = !state.hair;
+  applyHair();
+  persist();
+});
+
+btnPose.addEventListener('click', () => {
+  state.tPose = !state.tPose;
+  applyPose();
+  persist();
+});
+
+btnSpin.addEventListener('click', () => {
+  state.spin = !state.spin;
+  applySpin();
+  persist();
+});
+
+const btnReset = $('btnReset');
+if (btnReset) btnReset.addEventListener('click', resetView);
+
+function setPaused(value) {
+  state.paused = value;
+  $('pause').classList.toggle('hidden', !value);
+  try {
+    if (window.Android && window.Android.onPausedChanged) window.Android.onPausedChanged(value);
+  } catch (err) { /* bridge missing */ }
+}
+
+$('btnResume').addEventListener('click', () => setPaused(false));
+$('btnExit').addEventListener('click', () => {
+  if (window.Android && window.Android.requestExit) {
+    window.Android.requestExit();
+  } else {
+    setPaused(false);
+  }
+});
+
+window.arinHandleBack = () => {
+  if (state.paused) {
+    if (window.Android && window.Android.requestExit) window.Android.requestExit();
+  } else {
+    setPaused(true);
+  }
+};
+
+document.addEventListener('visibilitychange', () => {
+  state.hidden = document.hidden;
+  if (document.hidden && !state.paused) setPaused(true);
+});
+
+window.arinApplySettings = () => {
+  let stored = null;
+  try {
+    stored = JSON.parse(localStorage.getItem('characterSettings') || 'null');
+  } catch (err) { stored = null; }
+
+  if (stored && typeof stored === 'object') {
+    state.skin = Math.abs(parseInt(stored.skin, 10) || 0) % SKIN_TONES.length;
+    state.hair = stored.hair !== false;
+    state.tPose = stored.tPose === true;
+    state.spin = stored.spin !== false;
+  } else if (window.Android && window.Android.getSettings) {
+    try {
+      const s = JSON.parse(window.Android.getSettings());
+      state.skin = Math.abs(parseInt(s.skin, 10) || 0) % SKIN_TONES.length;
+      state.hair = s.hair !== false;
+      state.tPose = s.tpose === true;
+      state.spin = s.spin !== false;
+    } catch (err) { /* keep defaults */ }
+  }
+  syncUi();
+};
+
+/* --------------------------- loop --------------------------- */
+const clock = new THREE.Clock();
+
+function animate() {
+  requestAnimationFrame(animate);
+  if (state.hidden) return;
+
+  const dt = Math.min(clock.getDelta(), 0.05);
+
+  if (state.paused) {
+    updateCamera();
+    renderer.render(scene, camera);
+    return;
+  }
+
+  idleTime += dt;
+
+  const targetBlend = state.tPose ? 1 : 0;
+  poseBlend += (targetBlend - poseBlend) * Math.min(1, dt * 5.5);
+
+  const breathe = Math.sin(idleTime * 1.55) * 0.5 + 0.5;
+  const sway = Math.sin(idleTime * 0.72);
+  const slow = Math.sin(idleTime * 0.42);
+
+  /* +X arm needs a positive roll to swing outwards; the -X arm mirrors it. */
+  const idleArmZ = restPose.armZ + Math.sin(idleTime * 1.15) * 0.03;
+  const tArmZ = Math.PI / 2 - 0.02;
+  const armZ = idleArmZ + (tArmZ - idleArmZ) * poseBlend;
+  const elbowZ = restPose.elbowZ * (1 - poseBlend);
+
+  armL.shoulder.rotation.z = armZ;
+  armR.shoulder.rotation.z = -armZ;
+  armL.shoulder.rotation.x = 0.05 + Math.sin(idleTime * 0.9) * 0.02;
+  armR.shoulder.rotation.x = 0.05 - Math.sin(idleTime * 0.9) * 0.02;
+
+  armL.elbow.rotation.z = -elbowZ;
+  armR.elbow.rotation.z = elbowZ;
+
+  chestPivot.scale.setScalar(1 + breathe * 0.012);
+  chestPivot.position.y = 0.27 + breathe * 0.004;
+  torso.scale.x = 1 + breathe * 0.006;
+  torso.scale.y = 1 + breathe * 0.004;
+
+  root.rotation.z = sway * 0.011 - poseBlend * 0.01;
+  root.position.x = sway * 0.006;
+  body.rotation.y = slow * 0.06 * (1 - poseBlend);
+
+  legL.hip.rotation.z = -restPose.hipZ + poseBlend * 0.05;
+  legR.hip.rotation.z = restPose.hipZ - poseBlend * 0.05;
+  legL.knee.rotation.x = Math.max(0, Math.sin(idleTime * 0.7)) * 0.02 * (1 - poseBlend);
+  legR.knee.rotation.x = Math.max(0, -Math.sin(idleTime * 0.7)) * 0.02 * (1 - poseBlend);
+
+  headPivot.rotation.y = Math.sin(idleTime * 0.47) * 0.2 * (1 - poseBlend * 0.6);
+  headPivot.rotation.x = Math.sin(idleTime * 0.31) * 0.05;
+  headPivot.rotation.z = Math.sin(idleTime * 0.61) * 0.025;
+
+  if (state.spin) orbit.theta += dt * 0.22;
+
+  orbit.vTheta *= 0.94;
+  orbit.vPhi *= 0.94;
+  orbit.theta += orbit.vTheta;
+  orbit.phi += orbit.vPhi;
+
+  updateCamera();
+  renderer.render(scene, camera);
+}
+
+/* --------------------------- boot --------------------------- */
+function layout() {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  renderer.setSize(w, h);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  orbit.target.y = 0.95;
+  orbit.radius = homeRadius();
+  updateCamera();
+}
+
+window.addEventListener('resize', layout);
+window.addEventListener('orientationchange', () => setTimeout(layout, 220));
+
+function boot() {
+  syncUi();
+  layout();
+  animate();
+  hintTimer();
+
+  requestAnimationFrame(() => {
+    const loader = $('loader');
+    if (loader) {
+      loader.classList.add('done');
+      setTimeout(() => loader.remove(), 520);
+    }
+  });
+}
+
+try {
+  boot();
+  window.arinReady = true;
+  window.viewer = { scene, camera, renderer, state, SKIN_TONES, resetView };
+} catch (err) {
+  const msg = $('fatalMsg');
+  if (msg) msg.textContent = 'Could not start the 3D viewer: ' + (err && err.message ? err.message : err);
+  const f = $('fatal');
+  if (f) f.classList.remove('hidden');
+  const loader = $('loader');
+  if (loader) loader.remove();
+  window.arinReady = false;
+}
