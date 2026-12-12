@@ -85,7 +85,8 @@ const hairMat = new THREE.MeshStandardMaterial({ color: 0x2f2016, roughness: 0.7
 
 /* --------------------------- character --------------------------- */
 const root = new THREE.Group();
-root.position.y = 0;
+/* The skeleton is modelled with the pelvis at 0.92; dropping the root plants the soles on the pad. */
+root.position.y = -0.09;
 scene.add(root);
 
 const body = new THREE.Group();
@@ -268,8 +269,9 @@ let poseBlend = 0;
 let idleTime = 0;
 
 /* --------------------------- orbit camera --------------------------- */
+const TARGET_Y = 0.85;
 const HOME_ORBIT = { theta: 0.42, phi: 1.34 };
-const orbit = { theta: HOME_ORBIT.theta, phi: HOME_ORBIT.phi, radius: 2.55, vTheta: 0, vPhi: 0, target: new THREE.Vector3(0, 0.95, 0) };
+const orbit = { theta: HOME_ORBIT.theta, phi: HOME_ORBIT.phi, radius: 2.55, vTheta: 0, vPhi: 0, target: new THREE.Vector3(0, TARGET_Y, 0) };
 
 function homeRadius() {
   return window.innerHeight > window.innerWidth ? 2.55 : 2.35;
@@ -292,7 +294,7 @@ function resetView() {
   orbit.radius = homeRadius();
   orbit.vTheta = 0;
   orbit.vPhi = 0;
-  orbit.target.set(0, 0.95, 0);
+  orbit.target.set(0, TARGET_Y, 0);
   pointers.clear();
   pinchStart = 0;
   updateCamera();
@@ -555,10 +557,13 @@ function animate() {
 
   if (state.spin) orbit.theta += dt * 0.22;
 
-  orbit.vTheta *= 0.94;
-  orbit.vPhi *= 0.94;
-  orbit.theta += orbit.vTheta;
-  orbit.phi += orbit.vPhi;
+  /* A finger that is still down already applies its own delta, so the fling inertia only runs after release. */
+  orbit.vTheta *= 0.9;
+  orbit.vPhi *= 0.9;
+  if (pointers.size === 0) {
+    orbit.theta += orbit.vTheta;
+    orbit.phi += orbit.vPhi;
+  }
 
   updateCamera();
   renderer.render(scene, camera);
@@ -571,7 +576,7 @@ function layout() {
   renderer.setSize(w, h);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
-  orbit.target.y = 0.95;
+  orbit.target.y = TARGET_Y;
   orbit.radius = homeRadius();
   updateCamera();
 }

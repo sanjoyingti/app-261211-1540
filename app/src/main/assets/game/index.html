@@ -13,6 +13,49 @@
   }
 }
 </script>
+<script>
+  /* Safety net: if the engine or the game script cannot start, say so instead of spinning forever. */
+  window.__arinFailed = false;
+
+  function arinFatal(message) {
+    if (window.__arinFailed) return;
+    window.__arinFailed = true;
+    var msg = document.getElementById('fatalMsg');
+    if (msg) msg.textContent = message;
+    var f = document.getElementById('fatal');
+    if (f) f.classList.remove('hidden');
+    var loader = document.getElementById('loader');
+    if (loader) loader.remove();
+  }
+
+  window.addEventListener('error', function (event) {
+    var target = event && event.target;
+    if (target && target.tagName === 'SCRIPT') {
+      arinFatal('The 3D engine could not be loaded from the app bundle.');
+      return;
+    }
+    if (event && event.message) {
+      arinFatal('Could not start the 3D viewer: ' + event.message);
+    }
+  }, true);
+
+  window.addEventListener('unhandledrejection', function (event) {
+    var reason = event && event.reason;
+    arinFatal('Could not start the 3D viewer: ' + (reason && reason.message ? reason.message : reason));
+  });
+
+  window.addEventListener('load', function () {
+    setTimeout(function () {
+      if (!window.arinReady) {
+        arinFatal('The 3D viewer took too long to start.');
+      }
+    }, 9000);
+  });
+
+  window.arinRetry = function () {
+    window.location.reload();
+  };
+</script>
 </head>
 <body>
   <canvas id="c"></canvas>
@@ -46,6 +89,7 @@
     <div class="panel">
       <h1>Something went wrong</h1>
       <p id="fatalMsg"></p>
+      <button class="wide" onclick="window.arinRetry()">Try again</button>
     </div>
   </div>
 
