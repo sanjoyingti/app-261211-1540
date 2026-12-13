@@ -16,3 +16,5 @@ dependencyResolutionManagement {
 rootProject.name = "nude3d"
 
 include(":app")
+
+project(":app").projectDir = file("app")
