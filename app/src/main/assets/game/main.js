@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as THREE from './lib/three.module.min.js';
 
 /* Edit these five hex codes to change the skin tone button. */
 const SKIN_TONES = ['#f6dcc8', '#efc9ae', '#d9a982', '#b8815a', '#7d5232'];
@@ -288,6 +288,12 @@ function updateCamera() {
   camera.lookAt(orbit.target);
 }
 
+const pointers = new Map();
+let lastX = 0;
+let lastY = 0;
+let pinchStart = 0;
+let pinchRadius = 0;
+
 function resetView() {
   orbit.theta = HOME_ORBIT.theta;
   orbit.phi = HOME_ORBIT.phi;
@@ -300,12 +306,6 @@ function resetView() {
   updateCamera();
   hideHint();
 }
-
-const pointers = new Map();
-let lastX = 0;
-let lastY = 0;
-let pinchStart = 0;
-let pinchRadius = 0;
 
 canvas.addEventListener('pointerdown', (e) => {
   canvas.setPointerCapture(e.pointerId);
@@ -336,7 +336,7 @@ canvas.addEventListener('pointermove', (e) => {
   } else if (pointers.size === 2) {
     const [a, b] = [...pointers.values()];
     const dist = Math.hypot(a.x - b.x, a.y - b.y);
-    if (pinchStart > 0) {
+    if (pinchStart > 0 && dist > 0) {
       orbit.radius = THREE.MathUtils.clamp(pinchRadius * (pinchStart / dist), 1.15, 5.2);
     }
   }
@@ -594,7 +594,9 @@ function boot() {
     const loader = $('loader');
     if (loader) {
       loader.classList.add('done');
-      setTimeout(() => loader.remove(), 520);
+      setTimeout(() => {
+        if (loader.parentNode) loader.parentNode.removeChild(loader);
+      }, 520);
     }
   });
 }
@@ -609,6 +611,6 @@ try {
   const f = $('fatal');
   if (f) f.classList.remove('hidden');
   const loader = $('loader');
-  if (loader) loader.remove();
+  if (loader && loader.parentNode) loader.parentNode.removeChild(loader);
   window.arinReady = false;
 }

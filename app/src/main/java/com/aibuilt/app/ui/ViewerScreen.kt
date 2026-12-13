@@ -1,6 +1,7 @@
 package com.aibuilt.app.ui
 
 import android.annotation.SuppressLint
+import android.graphics.Color as AndroidColor
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -25,7 +26,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -75,11 +75,12 @@ fun ViewerScreen(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
                 WebView(ctx).apply {
-                    setBackgroundColor(BACKGROUND_ARGB)
+                    setBackgroundColor(AndroidColor.rgb(11, 13, 18))
                     settings.javaScriptEnabled = true
                     settings.domStorageEnabled = true
                     settings.mediaPlaybackRequiresUserGesture = false
                     settings.allowContentAccess = true
+                    settings.allowFileAccess = false
                     settings.loadsImagesAutomatically = true
                     settings.setSupportZoom(false)
                     settings.builtInZoomControls = false
@@ -105,7 +106,6 @@ fun ViewerScreen(
                         }
 
                         override fun onPageFinished(view: WebView, url: String?) {
-                            pageError = false
                             pageLoaded = true
                             viewModel.setPageLoaded(true)
                         }
@@ -177,15 +177,3 @@ fun ViewerScreen(
 }
 
 private const val PAGE_URL = "https://appassets.androidplatform.net/assets/game/index.html"
-
-/** Dark studio background (#0B0D12) as an ARGB int, without depending on resource lookup. */
-private val BACKGROUND_ARGB: Int = Color(0xFF0B0D12).toArgb()
-
-private fun Color.toArgbInt(): Int = android.graphics.Color.argb(
-    (alpha * 255).toInt(),
-    (red * 255).toInt(),
-    (green * 255).toInt(),
-    (blue * 255).toInt(),
-)
-
-private fun Color.toArgb(): Int = toArgbInt()

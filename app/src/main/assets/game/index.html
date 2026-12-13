@@ -25,7 +25,7 @@
     var f = document.getElementById('fatal');
     if (f) f.classList.remove('hidden');
     var loader = document.getElementById('loader');
-    if (loader) loader.remove();
+    if (loader && loader.parentNode) loader.parentNode.removeChild(loader);
   }
 
   window.addEventListener('error', function (event) {
