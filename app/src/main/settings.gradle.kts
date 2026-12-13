@@ -13,6 +13,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "sexy_game"
+rootProject.name = "nude3d"
 
 include(":app")

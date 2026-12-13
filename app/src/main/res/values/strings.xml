@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Sexy Game</string>
+    <string name="app_name">Nude 3D</string>
     <string name="loading_character">Building character…</string>
     <string name="pause_title">Paused</string>
     <string name="resume">Resume</string>
@@ -13,4 +13,7 @@
     <string name="hint_orbit">Drag to orbit — pinch to zoom</string>
     <string name="webview_error">Could not start the 3D viewer.</string>
     <string name="retry">Tap to retry</string>
+    <string name="age_gate_title">Nude 3D</string>
+    <string name="age_gate_body">Fully nude 3D female base character. 18+.</string>
+    <string name="age_gate_confirm">I am 18 or older</string>
 </resources>

@@ -25,7 +25,8 @@
             android:exported="true"
             android:label="@string/app_name"
             android:launchMode="singleTop"
-            android:screenOrientation="portrait"
+            android:resizeableActivity="true"
+            android:screenOrientation="fullSensor"
             android:theme="@style/Theme.CharacterBase">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

@@ -170,8 +170,13 @@ fun ViewerScreen(
         owner.lifecycle.addObserver(observer)
         onDispose {
             owner.lifecycle.removeObserver(observer)
-            webView?.onPause()
-            webView?.destroy()
+            val view = webView
+            if (view != null) {
+                view.onPause()
+                view.evaluateJavascript("window.arinDispose && window.arinDispose();", null)
+                view.removeJavascriptInterface("Android")
+                view.destroy()
+            }
         }
     }
 }

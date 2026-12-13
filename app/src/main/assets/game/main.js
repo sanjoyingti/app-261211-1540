@@ -1,4 +1,5 @@
-import * as THREE from './lib/three.module.min.js';
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 /* Edit these five hex codes to change the skin tone button. */
 const SKIN_TONES = ['#f6dcc8', '#efc9ae', '#d9a982', '#b8815a', '#7d5232'];
@@ -6,12 +7,21 @@ const SKIN_NAMES = ['Porcelain', 'Fair', 'Olive', 'Tan', 'Deep'];
 const ROSE_TONE = new THREE.Color(0xc0735c);
 const DEEP_ROSE = new THREE.Color(0xb26850);
 
+const POSES = ['idle', 'tpose', 'hips', 'recline'];
+const POSE_LABELS = {
+  idle: 'Pose: Idle',
+  tpose: 'Pose: T-pose',
+  hips: 'Pose: Hands on hips',
+  recline: 'Pose: Reclining',
+};
+
 const $ = (id) => document.getElementById(id);
 
 const state = {
   skin: 0,
   hair: true,
   tPose: false,
+  pose: 'idle',
   spin: true,
   paused: false,
   hidden: false,
@@ -262,104 +272,95 @@ function buildLeg(side) {
 const legL = buildLeg(1);
 const legR = buildLeg(-1);
 
-/* rest pose values, restored every frame so the animation is additive */
-const restPose = { armZ: 0.14, elbowZ: 0.24, hipZ: 0.018 };
+/* every pose is a target set the frame lerps towards */
+const poseTargets = {
+  idle: { armZ: 0.14, elbowZ: 0.24, hipZ: 0.018, kneeX: 0.02, rootX: 0, rootY: -0.09, armX: 0.05 },
+  tpose: { armZ: 1.55, elbowZ: 0.0, hipZ: 0.07, kneeX: 0.0, rootX: 0, rootY: -0.09, armX: 0.0 },
+  hips: { armZ: 0.2, elbowZ: 1.3, hipZ: 0.1, kneeX: 0.05, rootX: 0, rootY: -0.09, armX: 0.16 },
+  recline: { armZ: 0.34, elbowZ: 1.0, hipZ: 0.18, kneeX: 0.55, rootX: -0.95, rootY: -0.35, armX: 0.3 },
+};
 
-let poseBlend = 0;
+const poseMix = {
+  armZ: poseTargets.idle.armZ,
+  elbowZ: poseTargets.idle.elbowZ,
+  hipZ: poseTargets.idle.hipZ,
+  kneeX: poseTargets.idle.kneeX,
+  rootX: 0,
+  rootY: -0.09,
+  armX: 0.05,
+};
+
 let idleTime = 0;
 
 /* --------------------------- orbit camera --------------------------- */
 const TARGET_Y = 0.85;
 const HOME_ORBIT = { theta: 0.42, phi: 1.34 };
-const orbit = { theta: HOME_ORBIT.theta, phi: HOME_ORBIT.phi, radius: 2.55, vTheta: 0, vPhi: 0, target: new THREE.Vector3(0, TARGET_Y, 0) };
 
 function homeRadius() {
   return window.innerHeight > window.innerWidth ? 2.55 : 2.35;
 }
 
-function updateCamera() {
-  orbit.phi = Math.max(0.55, Math.min(1.72, orbit.phi));
-  const sp = Math.sin(orbit.phi);
-  camera.position.set(
-    orbit.target.x + orbit.radius * sp * Math.sin(orbit.theta),
-    orbit.target.y + orbit.radius * Math.cos(orbit.phi),
-    orbit.target.z + orbit.radius * sp * Math.cos(orbit.theta),
-  );
-  camera.lookAt(orbit.target);
-}
+const controls = new OrbitControls(camera, canvas);
+controls.target.set(0, TARGET_Y, 0);
+controls.enableDamping = true;
+controls.dampingFactor = 0.09;
+controls.rotateSpeed = 0.85;
+controls.zoomSpeed = 0.9;
+controls.minDistance = 1.15;
+controls.maxDistance = 5.2;
+controls.minPolarAngle = 0.55;
+controls.maxPolarAngle = 1.72;
+controls.enablePan = false;
+controls.autoRotateSpeed = 1.7;
+controls.autoRotate = state.spin;
+/* one finger orbits, two fingers pinch-zoom */
+controls.touches.ONE = THREE.TOUCH.ROTATE;
+controls.touches.TWO = THREE.TOUCH.DOLLY_ROTATE;
 
-const pointers = new Map();
-let lastX = 0;
-let lastY = 0;
-let pinchStart = 0;
-let pinchRadius = 0;
+const CAMERA_PRESETS = {
+  front: { theta: 0.0, phi: 1.46, radius: 2.5, ty: TARGET_Y },
+  bust: { theta: 0.18, phi: 1.5, radius: 1.2, ty: 1.34 },
+  rear: { theta: Math.PI, phi: 1.4, radius: 2.45, ty: TARGET_Y },
+};
+
+/* Puts the camera at a known orbit position and lets the controls take over from there. */
+function placeCamera(theta, phi, radius, ty) {
+  const sp = Math.sin(phi);
+  controls.target.set(0, ty, 0);
+  camera.position.set(
+    radius * sp * Math.sin(theta),
+    ty + radius * Math.cos(phi),
+    radius * sp * Math.cos(theta),
+  );
+  camera.lookAt(controls.target);
+  controls.update();
+}
 
 function resetView() {
-  orbit.theta = HOME_ORBIT.theta;
-  orbit.phi = HOME_ORBIT.phi;
-  orbit.radius = homeRadius();
-  orbit.vTheta = 0;
-  orbit.vPhi = 0;
-  orbit.target.set(0, TARGET_Y, 0);
-  pointers.clear();
-  pinchStart = 0;
-  updateCamera();
+  placeCamera(HOME_ORBIT.theta, HOME_ORBIT.phi, homeRadius(), TARGET_Y);
   hideHint();
+  markPreset('full');
 }
 
-canvas.addEventListener('pointerdown', (e) => {
-  canvas.setPointerCapture(e.pointerId);
-  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  lastX = e.clientX;
-  lastY = e.clientY;
-  if (pointers.size === 2) {
-    const [a, b] = [...pointers.values()];
-    pinchStart = Math.hypot(a.x - b.x, a.y - b.y);
-    pinchRadius = orbit.radius;
+function setCameraPreset(name) {
+  const preset = CAMERA_PRESETS[name];
+  if (!preset) {
+    resetView();
+    return;
   }
+  placeCamera(preset.theta, preset.phi, preset.radius, preset.ty);
   hideHint();
-});
-
-canvas.addEventListener('pointermove', (e) => {
-  if (!pointers.has(e.pointerId)) return;
-  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-
-  if (pointers.size === 1) {
-    const dx = e.clientX - lastX;
-    const dy = e.clientY - lastY;
-    lastX = e.clientX;
-    lastY = e.clientY;
-    orbit.vTheta = -dx * 0.0055;
-    orbit.vPhi = -dy * 0.0042;
-    orbit.theta += orbit.vTheta;
-    orbit.phi += orbit.vPhi;
-  } else if (pointers.size === 2) {
-    const [a, b] = [...pointers.values()];
-    const dist = Math.hypot(a.x - b.x, a.y - b.y);
-    if (pinchStart > 0 && dist > 0) {
-      orbit.radius = THREE.MathUtils.clamp(pinchRadius * (pinchStart / dist), 1.15, 5.2);
-    }
-  }
-});
-
-function endPointer(e) {
-  pointers.delete(e.pointerId);
-  if (pointers.size < 2) pinchStart = 0;
-  if (pointers.size === 1) {
-    const [only] = [...pointers.values()];
-    lastX = only.x;
-    lastY = only.y;
-  }
+  markPreset(name);
 }
 
-canvas.addEventListener('pointerup', endPointer);
-canvas.addEventListener('pointercancel', endPointer);
-canvas.addEventListener('pointerleave', endPointer);
+function markPreset(name) {
+  ['front', 'bust', 'rear', 'full'].forEach((id) => {
+    const btn = $('cam' + id.charAt(0).toUpperCase() + id.slice(1));
+    if (btn) btn.classList.toggle('on', id === name);
+  });
+}
 
-canvas.addEventListener('wheel', (e) => {
-  e.preventDefault();
-  orbit.radius = THREE.MathUtils.clamp(orbit.radius + e.deltaY * 0.0016, 1.15, 5.2);
-}, { passive: false });
+canvas.addEventListener('pointerdown', hideHint);
 
 /* --------------------------- ui --------------------------- */
 const btnSkin = $('btnSkin');
@@ -369,11 +370,14 @@ const btnSpin = $('btnSpin');
 const skinDot = $('skinDot');
 const skinLabel = $('skinLabel');
 
+let hintHandle = 0;
+
 function hintTimer() {
-  setTimeout(hideHint, 4200);
+  hintHandle = setTimeout(hideHint, 4200);
 }
 
 function hideHint() {
+  clearTimeout(hintHandle);
   const h = $('hint');
   if (h) h.classList.add('gone');
 }
@@ -393,11 +397,14 @@ function applyHair() {
 }
 
 function applyPose() {
-  btnPose.textContent = state.tPose ? 'Pose: T-pose' : 'Pose: Idle';
-  btnPose.classList.toggle('on', state.tPose);
+  if (!POSES.includes(state.pose)) state.pose = 'idle';
+  state.tPose = state.pose === 'tpose';
+  btnPose.textContent = POSE_LABELS[state.pose];
+  btnPose.classList.toggle('on', state.pose !== 'idle');
 }
 
 function applySpin() {
+  controls.autoRotate = state.spin;
   btnSpin.classList.toggle('on', state.spin);
 }
 
@@ -406,6 +413,7 @@ function syncUi() {
   applyHair();
   applyPose();
   applySpin();
+  markPreset('full');
 }
 
 function persist() {
@@ -417,6 +425,12 @@ function persist() {
       window.Android.saveSettings(JSON.stringify(state));
     }
   } catch (err) { /* bridge missing */ }
+}
+
+function setPose(name) {
+  state.pose = POSES.includes(name) ? name : 'idle';
+  applyPose();
+  persist();
 }
 
 btnSkin.addEventListener('click', () => {
@@ -432,9 +446,8 @@ btnHair.addEventListener('click', () => {
 });
 
 btnPose.addEventListener('click', () => {
-  state.tPose = !state.tPose;
-  applyPose();
-  persist();
+  const next = POSES[(POSES.indexOf(state.pose) + 1) % POSES.length];
+  setPose(next);
 });
 
 btnSpin.addEventListener('click', () => {
@@ -443,8 +456,11 @@ btnSpin.addEventListener('click', () => {
   persist();
 });
 
-const btnReset = $('btnReset');
-if (btnReset) btnReset.addEventListener('click', resetView);
+$('btnReset').addEventListener('click', resetView);
+$('camFront').addEventListener('click', () => setCameraPreset('front'));
+$('camBust').addEventListener('click', () => setCameraPreset('bust'));
+$('camRear').addEventListener('click', () => setCameraPreset('rear'));
+$('camFull').addEventListener('click', resetView);
 
 function setPaused(value) {
   state.paused = value;
@@ -473,6 +489,7 @@ window.arinHandleBack = () => {
 
 document.addEventListener('visibilitychange', () => {
   state.hidden = document.hidden;
+  lastTime = performance.now();
   if (document.hidden && !state.paused) setPaused(true);
 });
 
@@ -485,87 +502,87 @@ window.arinApplySettings = () => {
   if (stored && typeof stored === 'object') {
     state.skin = Math.abs(parseInt(stored.skin, 10) || 0) % SKIN_TONES.length;
     state.hair = stored.hair !== false;
-    state.tPose = stored.tPose === true;
+    state.pose = POSES.includes(stored.pose) ? stored.pose : (stored.tPose === true ? 'tpose' : 'idle');
     state.spin = stored.spin !== false;
   } else if (window.Android && window.Android.getSettings) {
     try {
       const s = JSON.parse(window.Android.getSettings());
       state.skin = Math.abs(parseInt(s.skin, 10) || 0) % SKIN_TONES.length;
       state.hair = s.hair !== false;
-      state.tPose = s.tpose === true;
+      state.pose = s.tpose === true ? 'tpose' : 'idle';
       state.spin = s.spin !== false;
     } catch (err) { /* keep defaults */ }
   }
   syncUi();
+  if (state.spin) controls.autoRotate = true;
 };
 
 /* --------------------------- loop --------------------------- */
-const clock = new THREE.Clock();
+let lastTime = performance.now();
 
-function animate() {
+function animate(now) {
   requestAnimationFrame(animate);
-  if (state.hidden) return;
 
-  const dt = Math.min(clock.getDelta(), 0.05);
+  const stamp = typeof now === 'number' ? now : performance.now();
+  let dt = (stamp - lastTime) / 1000;
+  lastTime = stamp;
+  if (state.hidden) return;
+  dt = Math.min(Math.max(dt, 0), 0.05);
 
   if (state.paused) {
-    updateCamera();
     renderer.render(scene, camera);
     return;
   }
 
   idleTime += dt;
 
-  const targetBlend = state.tPose ? 1 : 0;
-  poseBlend += (targetBlend - poseBlend) * Math.min(1, dt * 5.5);
+  const target = poseTargets[state.pose] || poseTargets.idle;
+  const mix = Math.min(1, dt * 6);
+  poseMix.armZ += (target.armZ - poseMix.armZ) * mix;
+  poseMix.elbowZ += (target.elbowZ - poseMix.elbowZ) * mix;
+  poseMix.hipZ += (target.hipZ - poseMix.hipZ) * mix;
+  poseMix.kneeX += (target.kneeX - poseMix.kneeX) * mix;
+  poseMix.rootX += (target.rootX - poseMix.rootX) * mix;
+  poseMix.rootY += (target.rootY - poseMix.rootY) * mix;
+  poseMix.armX += (target.armX - poseMix.armX) * mix;
 
+  const idleAmp = state.pose === 'idle' ? 1 : 0.28;
   const breathe = Math.sin(idleTime * 1.55) * 0.5 + 0.5;
   const sway = Math.sin(idleTime * 0.72);
   const slow = Math.sin(idleTime * 0.42);
 
   /* +X arm needs a positive roll to swing outwards; the -X arm mirrors it. */
-  const idleArmZ = restPose.armZ + Math.sin(idleTime * 1.15) * 0.03;
-  const tArmZ = Math.PI / 2 - 0.02;
-  const armZ = idleArmZ + (tArmZ - idleArmZ) * poseBlend;
-  const elbowZ = restPose.elbowZ * (1 - poseBlend);
+  const armZ = poseMix.armZ + Math.sin(idleTime * 1.15) * 0.03 * idleAmp;
 
   armL.shoulder.rotation.z = armZ;
   armR.shoulder.rotation.z = -armZ;
-  armL.shoulder.rotation.x = 0.05 + Math.sin(idleTime * 0.9) * 0.02;
-  armR.shoulder.rotation.x = 0.05 - Math.sin(idleTime * 0.9) * 0.02;
+  armL.shoulder.rotation.x = poseMix.armX + Math.sin(idleTime * 0.9) * 0.02 * idleAmp;
+  armR.shoulder.rotation.x = poseMix.armX - Math.sin(idleTime * 0.9) * 0.02 * idleAmp;
 
-  armL.elbow.rotation.z = -elbowZ;
-  armR.elbow.rotation.z = elbowZ;
+  armL.elbow.rotation.z = -poseMix.elbowZ;
+  armR.elbow.rotation.z = poseMix.elbowZ;
 
   chestPivot.scale.setScalar(1 + breathe * 0.012);
   chestPivot.position.y = 0.27 + breathe * 0.004;
   torso.scale.x = 1 + breathe * 0.006;
   torso.scale.y = 1 + breathe * 0.004;
 
-  root.rotation.z = sway * 0.011 - poseBlend * 0.01;
-  root.position.x = sway * 0.006;
-  body.rotation.y = slow * 0.06 * (1 - poseBlend);
+  root.rotation.z = sway * 0.011 * idleAmp;
+  root.rotation.x = poseMix.rootX;
+  root.position.x = sway * 0.006 * idleAmp;
+  root.position.y = poseMix.rootY;
+  body.rotation.y = slow * 0.06 * idleAmp;
 
-  legL.hip.rotation.z = -restPose.hipZ + poseBlend * 0.05;
-  legR.hip.rotation.z = restPose.hipZ - poseBlend * 0.05;
-  legL.knee.rotation.x = Math.max(0, Math.sin(idleTime * 0.7)) * 0.02 * (1 - poseBlend);
-  legR.knee.rotation.x = Math.max(0, -Math.sin(idleTime * 0.7)) * 0.02 * (1 - poseBlend);
+  legL.hip.rotation.z = -poseMix.hipZ;
+  legR.hip.rotation.z = poseMix.hipZ;
+  legL.knee.rotation.x = poseMix.kneeX;
+  legR.knee.rotation.x = poseMix.kneeX;
 
-  headPivot.rotation.y = Math.sin(idleTime * 0.47) * 0.2 * (1 - poseBlend * 0.6);
-  headPivot.rotation.x = Math.sin(idleTime * 0.31) * 0.05;
-  headPivot.rotation.z = Math.sin(idleTime * 0.61) * 0.025;
+  headPivot.rotation.y = Math.sin(idleTime * 0.47) * 0.2 * idleAmp;
+  headPivot.rotation.x = Math.sin(idleTime * 0.31) * 0.05 * idleAmp;
+  headPivot.rotation.z = Math.sin(idleTime * 0.61) * 0.025 * idleAmp;
 
-  if (state.spin) orbit.theta += dt * 0.22;
-
-  /* A finger that is still down already applies its own delta, so the fling inertia only runs after release. */
-  orbit.vTheta *= 0.9;
-  orbit.vPhi *= 0.9;
-  if (pointers.size === 0) {
-    orbit.theta += orbit.vTheta;
-    orbit.phi += orbit.vPhi;
-  }
-
-  updateCamera();
+  controls.update(dt);
   renderer.render(scene, camera);
 }
 
@@ -576,18 +593,28 @@ function layout() {
   renderer.setSize(w, h);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
-  orbit.target.y = TARGET_Y;
-  orbit.radius = homeRadius();
-  updateCamera();
+  controls.target.set(0, TARGET_Y, 0);
+  const dist = camera.position.distanceTo(controls.target);
+  if (!Number.isFinite(dist) || dist < 0.01) {
+    resetView();
+  } else {
+    controls.update();
+  }
 }
 
 window.addEventListener('resize', layout);
 window.addEventListener('orientationchange', () => setTimeout(layout, 220));
 
+let booted = false;
+
 function boot() {
+  if (booted) return;
+  booted = true;
   syncUi();
+  resetView();
   layout();
-  animate();
+  lastTime = performance.now();
+  requestAnimationFrame(animate);
   hintTimer();
 
   requestAnimationFrame(() => {
@@ -601,11 +628,7 @@ function boot() {
   });
 }
 
-try {
-  boot();
-  window.arinReady = true;
-  window.viewer = { scene, camera, renderer, state, SKIN_TONES, resetView };
-} catch (err) {
+function fatal(err) {
   const msg = $('fatalMsg');
   if (msg) msg.textContent = 'Could not start the 3D viewer: ' + (err && err.message ? err.message : err);
   const f = $('fatal');
@@ -613,4 +636,53 @@ try {
   const loader = $('loader');
   if (loader && loader.parentNode) loader.parentNode.removeChild(loader);
   window.arinReady = false;
+}
+
+function launch() {
+  try {
+    boot();
+    window.arinReady = true;
+    window.viewer = { scene, camera, renderer, controls, state, SKIN_TONES, resetView, setCameraPreset, setPose };
+  } catch (err) {
+    fatal(err);
+  }
+}
+
+window.arinDispose = () => {
+  try {
+    controls.dispose();
+    renderer.dispose();
+  } catch (err) { /* already gone */ }
+};
+
+/* 18+ gate: shown once, remembered after the first tap */
+function gateConfirmed() {
+  try {
+    return localStorage.getItem('ageOk') === '1';
+  } catch (err) {
+    return false;
+  }
+}
+
+const gate = $('gate');
+const btnAge = $('btnAge');
+
+if (btnAge) {
+  btnAge.addEventListener('click', () => {
+    try {
+      localStorage.setItem('ageOk', '1');
+    } catch (err) { /* storage blocked */ }
+    window.arinPending = false;
+    if (gate) gate.classList.add('hidden');
+    launch();
+  });
+}
+
+if (gateConfirmed()) {
+  if (gate) gate.classList.add('hidden');
+  launch();
+} else {
+  window.arinPending = true;
+  if (gate) gate.classList.remove('hidden');
+  layout();
 }

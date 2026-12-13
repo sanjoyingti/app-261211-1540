@@ -4,18 +4,20 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <meta name="theme-color" content="#0b0d12" />
-<title>Sexy Game</title>
+<title>Nude 3D</title>
 <link rel="stylesheet" href="./style.css" />
 <script type="importmap">
 {
   "imports": {
-    "three": "./lib/three.module.min.js"
+    "three": "./lib/three.module.min.js",
+    "three/addons/": "./lib/"
   }
 }
 </script>
 <script>
   /* Safety net: if the engine or the game script cannot start, say so instead of spinning forever. */
   window.__arinFailed = false;
+  window.arinPending = false;
 
   function arinFatal(message) {
     if (window.__arinFailed) return;
@@ -46,7 +48,7 @@
 
   window.addEventListener('load', function () {
     setTimeout(function () {
-      if (!window.arinReady) {
+      if (!window.arinReady && !window.arinPending) {
         arinFatal('The 3D viewer took too long to start.');
       }
     }, 9000);
@@ -61,10 +63,17 @@
   <canvas id="c"></canvas>
 
   <header id="top">
-    <div class="chip">Sexy Game · female base</div>
+    <div class="chip">Nude 3D · female base</div>
   </header>
 
   <div id="hint">Drag to orbit · pinch to zoom</div>
+
+  <div id="cam">
+    <button id="camFront" class="pill small">Front</button>
+    <button id="camBust" class="pill small">Bust</button>
+    <button id="camRear" class="pill small">Rear</button>
+    <button id="camFull" class="pill small">Full</button>
+  </div>
 
   <div id="bar">
     <button id="btnSkin" class="pill"><span class="dot" id="skinDot"></span><span id="skinLabel">Skin: Porcelain</span></button>
@@ -75,6 +84,15 @@
   </div>
 
   <div id="loader"><div class="spinner"></div><p>Building character…</p></div>
+
+  <div id="gate" class="overlay hidden">
+    <div class="panel">
+      <h1>Nude 3D</h1>
+      <p>Fully nude 3D female base character built for your game.</p>
+      <p class="badge">18+</p>
+      <button id="btnAge" class="wide">I am 18 or older</button>
+    </div>
+  </div>
 
   <div id="pause" class="overlay hidden">
     <div class="panel">
