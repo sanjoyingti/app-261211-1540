@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
@@ -24,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -73,7 +75,7 @@ fun ViewerScreen(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
                 WebView(ctx).apply {
-                    setBackgroundColor(0xFF0B0D12.toInt())
+                    setBackgroundColor(BACKGROUND_ARGB)
                     settings.javaScriptEnabled = true
                     settings.domStorageEnabled = true
                     settings.mediaPlaybackRequiresUserGesture = false
@@ -81,7 +83,7 @@ fun ViewerScreen(
                     settings.loadsImagesAutomatically = true
                     settings.setSupportZoom(false)
                     settings.builtInZoomControls = false
-                    settings.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
+                    settings.cacheMode = WebSettings.LOAD_DEFAULT
                     settings.useWideViewPort = true
                     settings.loadWithOverviewMode = true
                     isVerticalScrollBarEnabled = false
@@ -108,7 +110,7 @@ fun ViewerScreen(
                             viewModel.setPageLoaded(true)
                         }
                     }
-                    loadUrl("https://appassets.androidplatform.net/assets/game/index.html")
+                    loadUrl(PAGE_URL)
                     webView = this
                 }
             },
@@ -123,10 +125,12 @@ fun ViewerScreen(
 
         if (pageError && !pageLoaded) {
             Box(
-                modifier = Modifier.fillMaxSize().clickable {
-                    pageError = false
-                    webView?.reload()
-                },
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clickable {
+                        pageError = false
+                        webView?.reload()
+                    },
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -171,3 +175,17 @@ fun ViewerScreen(
         }
     }
 }
+
+private const val PAGE_URL = "https://appassets.androidplatform.net/assets/game/index.html"
+
+/** Dark studio background (#0B0D12) as an ARGB int, without depending on resource lookup. */
+private val BACKGROUND_ARGB: Int = Color(0xFF0B0D12).toArgb()
+
+private fun Color.toArgbInt(): Int = android.graphics.Color.argb(
+    (alpha * 255).toInt(),
+    (red * 255).toInt(),
+    (green * 255).toInt(),
+    (blue * 255).toInt(),
+)
+
+private fun Color.toArgb(): Int = toArgbInt()
